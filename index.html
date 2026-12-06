@@ -647,6 +647,33 @@ aside.side { padding: 40px 32px 56px; gap: 40px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Plans & payments ---------- */
+.plan-btn { height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--silver); font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; transition: color .15s, border-color .15s; }
+.plan-btn:hover { color: var(--text); border-color: #555; }
+.plan-btn[data-tier]:not([data-tier=""]) { color: var(--accent); border-color: rgba(163,230,53,.4); background: var(--accent-wash); }
+dialog#plans { width: min(960px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow: auto; }
+.plans-sub { color: var(--muted); margin: -8px 0 18px; font-size: 13.5px; }
+.plans-ok { border: 1px solid rgba(163,230,53,.4); background: var(--accent-wash); color: var(--text); border-radius: 10px; padding: 10px 14px; margin: 0 0 16px; font-size: 13.5px; }
+.plans-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .plans-grid { grid-template-columns: 1fr; } }
+.pl { border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface-2); padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.pl.hot { border-color: rgba(163,230,53,.5); }
+.pl.cur { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pl-h { display: flex; justify-content: space-between; align-items: baseline; }
+.pl-h b { font-size: 16px; }
+.pl-tag { font-size: 11px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: .08em; }
+.pl-price { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; }
+.pl-price small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+.pl-blurb { color: var(--muted); font-size: 13px; margin: 0; min-height: 2.6em; }
+.pl-pay { display: grid; gap: 8px; margin-top: auto; }
+.pl-pay .btn { height: 40px; width: 100%; text-decoration: none; }
+.pl-wechat { background: #07C160; color: #fff; }
+.pl-wechat:hover { background: #06AD56; }
+.pl-pp { min-height: 0; }
+.pl-pp:not(:empty) { min-height: 40px; }
+.pl-none { color: var(--faint); font-size: 12.5px; text-align: center; margin: 4px 0 0; }
+.plans-fine { color: var(--faint); font-size: 12px; margin: 16px 0 0; }
 </style>
 </head>
 <body>
@@ -692,6 +719,7 @@ aside.side { padding: 40px 32px 56px; gap: 40px; }
       <div class="parse" id="parse" aria-live="polite"></div>
     </form>
     <div class="top-actions">
+      <button class="plan-btn" type="button" id="plan-btn" data-tier="" aria-haspopup="dialog">Upgrade</button>
       <div class="acct" id="acct">
         <button class="acct-btn" type="button" id="acct-btn" aria-haspopup="true" aria-expanded="false" aria-label="Account"><span id="acct-av"></span></button>
         <div class="acct-menu" id="acct-menu" hidden>
@@ -802,6 +830,15 @@ aside.side { padding: 40px 32px 56px; gap: 40px; }
   </div>
   <p class="syntax">Quick-add understands <code>!1</code> <code>!2</code> <code>!3</code> for priority, <code>#category</code> (created if new), <code>*</code> for today’s focus, and <code>@14:30 45m</code> to schedule a focus block.</p>
 </dialog>
+
+<dialog id="plans" aria-labelledby="plans-h">
+  <h2 id="plans-h">Cadence plans <button class="icon-btn" type="button" id="plans-close" aria-label="Close">✕</button></h2>
+  <p class="plans-sub">Monthly plans in Singapore dollars. Pay by card, WeChat Pay or PayPal.</p>
+  <p class="plans-ok" id="plans-ok" role="status" hidden></p>
+  <div class="plans-grid" id="plans-grid"></div>
+  <p class="plans-fine">Card and PayPal renew monthly until you cancel. WeChat Pay covers one month at a time. Payments are handled by Stripe and PayPal; Cadence never sees your card details.</p>
+</dialog>
+
 
 <script>
 function startApp(user) {
@@ -1944,6 +1981,125 @@ var GOOGLE_CLIENT_ID = '763097131212-lqk9rvrtqhtm1df67l600v1fdqghs4ep.apps.googl
   };
   s.onerror = function () { note.textContent = 'Couldn’t reach Google. Check your connection, or continue in preview mode.'; prev.hidden = false; };
   document.head.appendChild(s);
+})();
+</script>
+<script>
+/* ---------- Plans & payments ----------
+   No server needed. Fill in the links and IDs below (see README.md, "Payments").
+   - card:   a Stripe Payment Link for the monthly subscription (cards, Apple Pay, Google Pay)
+   - wechat: a Stripe Payment Link for ONE month, with WeChat Pay turned on
+             (Stripe can't do recurring WeChat Pay, so this one is a one-off payment)
+   - paypal: a PayPal subscription plan ID (starts with P-)
+   Leave any value empty to hide that button. In every Stripe link, set "After payment"
+   to redirect to:  https://aljunwuma-ui.github.io/cadence/?paid=basic   (pro / max for the others;
+   add &via=wechat on the WeChat Pay links). */
+var CADENCE_PAYMENTS = {
+  paypalClientId: '',                     // PayPal app Client ID (Live, or Sandbox while testing)
+  plans: [
+    { id: 'basic', name: 'Basic', price: 3,  blurb: 'Everything you need to plan your days.',
+      card: '', wechat: '', paypal: '' },
+    { id: 'pro',   name: 'Pro',   price: 10, blurb: 'For planning every day, all month.', tag: 'Popular',
+      card: '', wechat: '', paypal: '' },
+    { id: 'max',   name: 'Max',   price: 18, blurb: 'The full Cadence experience.',
+      card: '', wechat: '', paypal: '' }
+  ]
+};
+(function () {
+  var C = CADENCE_PAYMENTS, dlg = document.getElementById('plans'), grid = document.getElementById('plans-grid');
+  var btn = document.getElementById('plan-btn'), ok = document.getElementById('plans-ok');
+  function user() { return window.__cadenceUser || {}; }
+  function key() { return 'cadence.plan.' + (user().sub || 'local'); }
+  function plan(id) { for (var i = 0; i < C.plans.length; i++) if (C.plans[i].id === id) return C.plans[i]; return null; }
+  function current() { try { return JSON.parse(localStorage.getItem(key())) || null; } catch (e) { return null; } }
+  function setCurrent(id, via, ref) {
+    try { localStorage.setItem(key(), JSON.stringify({ tier: id, via: via, ref: ref || '', at: new Date().toISOString() })); } catch (e) {}
+    paintBadge();
+  }
+  function paintBadge() {
+    var c = current(), p = c && plan(c.tier);
+    btn.dataset.tier = p ? p.id : '';
+    btn.textContent = p ? p.name : 'Upgrade';
+    btn.title = p ? 'Your plan: ' + p.name + ' (via ' + c.via + ')' : 'See plans';
+  }
+  function linkWithUser(url) {
+    var u = user(), q = [];
+    if (u.email) q.push('prefilled_email=' + encodeURIComponent(u.email));
+    if (u.sub && /^[\w-]{1,200}$/.test(u.sub) && u.sub !== 'local') q.push('client_reference_id=' + encodeURIComponent(u.sub));
+    return q.length ? url + (url.indexOf('?') < 0 ? '?' : '&') + q.join('&') : url;
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function stripeBtn(url, cls, label) {
+    var a = el('a', 'btn ' + cls, label); a.href = linkWithUser(url); a.rel = 'noopener'; return a;
+  }
+  var ppLoading = null;
+  function loadPayPal() {
+    if (window.paypal) return Promise.resolve();
+    if (ppLoading) return ppLoading;
+    ppLoading = new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = 'https://www.paypal.com/sdk/js?client-id=' + encodeURIComponent(C.paypalClientId) + '&vault=true&intent=subscription&currency=SGD&components=buttons';
+      s.onload = res; s.onerror = function () { ppLoading = null; rej(); };
+      document.head.appendChild(s);
+    });
+    return ppLoading;
+  }
+  function renderGrid() {
+    var cur = current();
+    grid.textContent = '';
+    var ppTargets = [];
+    C.plans.forEach(function (p) {
+      var card = el('article', 'pl' + (p.tag ? ' hot' : '') + (cur && cur.tier === p.id ? ' cur' : ''));
+      var h = el('div', 'pl-h'); h.appendChild(el('b', '', p.name)); if (p.tag) h.appendChild(el('span', 'pl-tag', p.tag)); card.appendChild(h);
+      var price = el('div', 'pl-price', 'S$' + p.price); price.appendChild(el('small', '', '/ month')); card.appendChild(price);
+      card.appendChild(el('p', 'pl-blurb', p.blurb || ''));
+      var pay = el('div', 'pl-pay');
+      if (p.card) pay.appendChild(stripeBtn(p.card, 'btn-primary', 'Pay by card'));
+      if (p.wechat) pay.appendChild(stripeBtn(p.wechat, 'pl-wechat', 'WeChat Pay · 1 month'));
+      if (p.paypal && C.paypalClientId) { var box = el('div', 'pl-pp'); box.id = 'pp-' + p.id; pay.appendChild(box); ppTargets.push(p); }
+      if (!pay.children.length) pay.appendChild(el('p', 'pl-none', 'Payments for this plan are coming soon.'));
+      if (cur && cur.tier === p.id) pay.insertBefore(el('p', 'pl-none', 'Your current plan'), pay.firstChild);
+      card.appendChild(pay);
+      grid.appendChild(card);
+    });
+    if (!ppTargets.length) return;
+    loadPayPal().then(function () {
+      ppTargets.forEach(function (p) {
+        var box = document.getElementById('pp-' + p.id); if (!box) return;
+        window.paypal.Buttons({
+          style: { layout: 'horizontal', color: 'gold', shape: 'pill', label: 'paypal', height: 40, tagline: false },
+          createSubscription: function (data, actions) {
+            var o = { plan_id: p.paypal };
+            if (user().sub && user().sub !== 'local') o.custom_id = String(user().sub).slice(0, 127);
+            return actions.subscription.create(o);
+          },
+          onApprove: function (data) { setCurrent(p.id, 'PayPal', data.subscriptionID); showThanks(p); renderGrid(); },
+          onError: function () { ok.hidden = false; ok.textContent = 'PayPal couldn’t complete the payment. Please try again or use another method.'; }
+        }).render(box);
+      });
+    }).catch(function () {
+      ppTargets.forEach(function (p) { var b = document.getElementById('pp-' + p.id); if (b) b.replaceWith(el('p', 'pl-none', 'PayPal couldn’t load. Check your connection.')); });
+    });
+  }
+  function showThanks(p) { ok.hidden = false; ok.textContent = 'Thank you! You’re on Cadence ' + p.name + '. A receipt is on its way to your email.'; }
+  function open() { renderGrid(); if (!dlg.open) dlg.showModal(); }
+  btn.addEventListener('click', function () { ok.hidden = true; open(); });
+  document.getElementById('plans-close').addEventListener('click', function () { dlg.close(); });
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+
+  // Back from a Stripe Payment Link: ?paid=pro[&session_id=cs_...]
+  function checkReturn() {
+    var q = new URLSearchParams(location.search), p = plan(q.get('paid'));
+    if (!p) return;
+    var via = q.get('via') === 'wechat' ? 'WeChat Pay' : 'Stripe';
+    setCurrent(p.id, via, q.get('session_id') || '');
+    history.replaceState(null, '', location.pathname + location.hash);
+    showThanks(p); open();
+  }
+  // Wait until the person has signed in, so the plan is saved to their account in this browser.
+  var app = document.getElementById('app');
+  function ready() { paintBadge(); checkReturn(); }
+  if (!app.hidden) ready();
+  else new MutationObserver(function (m, obs) { if (!app.hidden) { obs.disconnect(); ready(); } }).observe(app, { attributes: true, attributeFilter: ['hidden'] });
 })();
 </script>
 </body>
