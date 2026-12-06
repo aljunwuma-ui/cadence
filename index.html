@@ -665,7 +665,6 @@ dialog#plans { width: min(960px, calc(100vw - 24px)); max-height: calc(100vh - 3
 .pl-tag { font-size: 11px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: .08em; }
 .pl-price { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; }
 .pl-price small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 4px; }
-.pl-blurb { color: var(--muted); font-size: 13px; margin: 0; min-height: 2.6em; }
 .pl-pay { display: grid; gap: 8px; margin-top: auto; }
 .pl-pay .btn { height: 40px; width: 100%; text-decoration: none; }
 .pl-wechat { background: #07C160; color: #fff; }
@@ -673,6 +672,19 @@ dialog#plans { width: min(960px, calc(100vw - 24px)); max-height: calc(100vh - 3
 .pl-pp { min-height: 0; }
 .pl-pp:not(:empty) { min-height: 40px; }
 .pl-none { color: var(--faint); font-size: 12.5px; text-align: center; margin: 4px 0 0; }
+.pl-feat { list-style: none; padding: 0; margin: 0 0 6px; display: grid; gap: 6px; font-size: 13px; color: var(--silver); }
+.pl-feat li::before { content: "✓"; color: var(--accent); margin-right: 8px; font-weight: 700; }
+.plans-ok.bad { border-color: rgba(248,113,113,.45); background: rgba(248,113,113,.1); }
+#views button.is-locked { color: var(--faint); }
+#views button.is-locked::after { content: ""; width: 10px; height: 10px; margin-left: 6px; display: inline-block; vertical-align: -1px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Crect x='2' y='6' width='10' height='7' rx='1.5'/%3E%3Cpath d='M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Crect x='2' y='6' width='10' height='7' rx='1.5'/%3E%3Cpath d='M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center/contain no-repeat; }
+.locked-view { max-width: 460px; margin: 56px auto; text-align: center; border: 1px solid var(--line-2); border-radius: 16px; background: var(--surface); padding: 32px 24px; }
+.locked-view .lv-icon { width: 40px; height: 40px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent-wash); color: var(--accent); margin-bottom: 12px; }
+.locked-view h2 { margin: 0 0 8px; font-size: 18px; letter-spacing: -0.02em; }
+.locked-view p { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+.locked-view .btn { height: 40px; padding: 0 20px; }
+section.is-locked textarea { opacity: .45; }
+.notes-lock { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.notes-lock .btn-text { padding: 0; font-size: inherit; color: var(--accent); text-decoration: underline; }
 .plans-fine { color: var(--faint); font-size: 12px; margin: 16px 0 0; }
 </style>
 </head>
@@ -833,7 +845,7 @@ dialog#plans { width: min(960px, calc(100vw - 24px)); max-height: calc(100vh - 3
 
 <dialog id="plans" aria-labelledby="plans-h">
   <h2 id="plans-h">Cadence plans <button class="icon-btn" type="button" id="plans-close" aria-label="Close">✕</button></h2>
-  <p class="plans-sub">Monthly plans in Singapore dollars. Pay by card, WeChat Pay or PayPal.</p>
+  <p class="plans-sub">Habits are free. Plans are monthly, in Singapore dollars. Pay by card, WeChat Pay or PayPal.</p>
   <p class="plans-ok" id="plans-ok" role="status" hidden></p>
   <div class="plans-grid" id="plans-grid"></div>
   <p class="plans-fine">Card and PayPal renew monthly until you cancel. WeChat Pay covers one month at a time. Payments are handled by Stripe and PayPal; Cadence never sees your card details.</p>
@@ -1522,12 +1534,13 @@ function startApp(user) {
   function render() {
     var v = $('#view');
     var hgs = $('.hb-days-scroll'), keepX = hgs ? hgs.scrollLeft : null, keepO = $('.hb-ov-scroll') ? $('.hb-ov-scroll').scrollLeft : null;
-    v.innerHTML = S.view === 'habits' ? renderHabits() : S.view === 'priorities' ? renderPriorities() : S.view === 'focus' ? renderFocus() : S.view === 'calendar' ? renderCalendar() : S.view === 'logs' ? renderLogs() : renderTasks();
+    var lockedFor = window.cadenceLockedFor ? window.cadenceLockedFor(S.view) : '';
+    v.innerHTML = lockedFor ? window.cadenceLockPanel(S.view, lockedFor) : S.view === 'habits' ? renderHabits() : S.view === 'priorities' ? renderPriorities() : S.view === 'focus' ? renderFocus() : S.view === 'calendar' ? renderCalendar() : S.view === 'logs' ? renderLogs() : renderTasks();
     $$('[data-chart]', v).forEach(drawChart);
     $$('#views button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.view === S.view)); });
     moveGlide();
     $$('#filters button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.filter === S.filter)); });
-    $('#toolbar').style.display = (S.view === 'tasks' || S.view === 'priorities') ? '' : 'none';
+    $('#toolbar').style.display = (!lockedFor && (S.view === 'tasks' || S.view === 'priorities')) ? '' : 'none';
     $('.ws-head').style.display = S.view === 'habits' ? 'none' : '';
     document.body.classList.toggle('habits-mode', S.view === 'habits');
     if (S.view === 'habits') afterHabits(keepX, keepO);
@@ -1763,6 +1776,9 @@ function startApp(user) {
   setInterval(function () { var ae = document.activeElement; if (S.view === 'focus' && !(ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))) render(); header(); }, 60000);
 
   /* Views & filters */
+  window.__cadenceRender = function () { render(); };
+  window.__cadenceSetView = function (v) { setView(v); };
+  window.__cadenceView = function () { return S.view; };
   function setView(v) { if (S.view === v) return; S.view = v; ui.editing = null; save(); render(); var on = $('#views [aria-selected="true"]'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); window.scrollTo({ top: 0 }); }
   $('#views').addEventListener('click', function (e) { var b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view); });
   $('#views').addEventListener('keydown', function (e) {
@@ -1886,8 +1902,10 @@ function startApp(user) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); undo(); return; }
     if (typing || e.metaKey || e.ctrlKey) return;
     if (help.open) return;
+    var pd = document.getElementById('plans'); if (pd && pd.open) return;
     if (e.key === 'Escape') { if (document.body.classList.contains('side-open')) closeSide(); else { ui.sel = null; $$('.task.sel').forEach(function (x) { x.classList.remove('sel'); }); } return; }
     var k = e.key;
+    if (window.cadenceLockedFor && window.cadenceLockedFor(S.view) && !/^[1-6?\\]$/.test(k)) return;
     if (e.altKey && (k === 'ArrowUp' || k === 'ArrowDown')) { e.preventDefault(); moveSel(k === 'ArrowUp' ? -1 : 1); return; }
     if (e.altKey) return;
     var ids = visibleIds(), i = ids.indexOf(ui.sel);
@@ -1985,52 +2003,121 @@ var GOOGLE_CLIENT_ID = '763097131212-lqk9rvrtqhtm1df67l600v1fdqghs4ep.apps.googl
 </script>
 <script>
 /* ---------- Plans & payments ----------
-   No server needed. Fill in the links and IDs below (see README.md, "Payments").
+   Fill in the values below (see README.md, "Payments").
+   - verifyUrl: your payment-check server, e.g. https://cadence-pay.vercel.app/api/verify
+                (the api/ folder of this repo, deployed on Vercel). Leave empty only while
+                testing: without it the app trusts the page people land on after paying.
    - card:   a Stripe Payment Link for the monthly subscription (cards, Apple Pay, Google Pay)
    - wechat: a Stripe Payment Link for ONE month, with WeChat Pay turned on
              (Stripe can't do recurring WeChat Pay, so this one is a one-off payment)
    - paypal: a PayPal subscription plan ID (starts with P-)
    Leave any value empty to hide that button. In every Stripe link, set "After payment"
-   to redirect to:  https://aljunwuma-ui.github.io/cadence/?paid=basic   (pro / max for the others;
-   add &via=wechat on the WeChat Pay links). */
+   to redirect to:  https://aljunwuma-ui.github.io/cadence/?paid=basic&session_id={CHECKOUT_SESSION_ID}
+   (pro / max for the others). */
 var CADENCE_PAYMENTS = {
+  verifyUrl: '',
   paypalClientId: '',                     // PayPal app Client ID (Live, or Sandbox while testing)
   plans: [
-    { id: 'basic', name: 'Basic', price: 3,  blurb: 'Everything you need to plan your days.',
+    { id: 'basic', name: 'Basic', price: 3,
+      features: ['Habits dashboard', 'Calendar', 'Notes'],
       card: '', wechat: '', paypal: '' },
-    { id: 'pro',   name: 'Pro',   price: 10, blurb: 'For planning every day, all month.', tag: 'Popular',
+    { id: 'pro',   name: 'Pro',   price: 10, tag: 'Popular',
+      features: ['Everything in Basic', 'Focus timer and focus blocks', 'Sleep and gym logs', 'Custom tables and charts'],
       card: '', wechat: '', paypal: '' },
-    { id: 'max',   name: 'Max',   price: 18, blurb: 'The full Cadence experience.',
+    { id: 'max',   name: 'Max',   price: 18,
+      features: ['Everything in Pro', 'To-do list (Today)', 'Priorities board', 'Quick-add tasks'],
       card: '', wechat: '', paypal: '' }
   ]
 };
 (function () {
-  var C = CADENCE_PAYMENTS, dlg = document.getElementById('plans'), grid = document.getElementById('plans-grid');
+  var C = CADENCE_PAYMENTS;
+  var RANK = { free: 0, basic: 1, pro: 2, max: 3 };
+  // Which plan each part of the app needs. Habits stays free for everyone.
+  var NEED = { habits: 'free', calendar: 'basic', notes: 'basic', focus: 'pro', logs: 'pro', tasks: 'max', priorities: 'max', quick: 'max' };
+  var VIEW_NAMES = { calendar: 'Calendar', focus: 'Focus', logs: 'Logs', tasks: 'Today', priorities: 'Priorities' };
+  var dlg = document.getElementById('plans'), grid = document.getElementById('plans-grid');
   var btn = document.getElementById('plan-btn'), ok = document.getElementById('plans-ok');
+
   function user() { return window.__cadenceUser || {}; }
+  function realSub() { var s = user().sub; return s && s !== 'local' ? String(s) : ''; }
   function key() { return 'cadence.plan.' + (user().sub || 'local'); }
   function plan(id) { for (var i = 0; i < C.plans.length; i++) if (C.plans[i].id === id) return C.plans[i]; return null; }
-  function current() { try { return JSON.parse(localStorage.getItem(key())) || null; } catch (e) { return null; } }
-  function setCurrent(id, via, ref) {
-    try { localStorage.setItem(key(), JSON.stringify({ tier: id, via: via, ref: ref || '', at: new Date().toISOString() })); } catch (e) {}
-    paintBadge();
+  function stored() { try { return JSON.parse(localStorage.getItem(key())) || null; } catch (e) { return null; } }
+  function store(v) { try { v ? localStorage.setItem(key(), JSON.stringify(v)) : localStorage.removeItem(key()); } catch (e) {} }
+  function tier() {
+    var c = stored();
+    if (!c || !plan(c.tier)) return 'free';
+    if (c.until && Date.parse(c.until) + 3 * 864e5 < Date.now()) return 'free'; // 3 days' grace after the paid period
+    return c.tier;
   }
-  function paintBadge() {
-    var c = current(), p = c && plan(c.tier);
+  function has(feature) { return RANK[tier()] >= RANK[NEED[feature] || 'free']; }
+
+  // Used by the planner's render(): returns the plan a view needs, or '' if it's open.
+  window.cadenceLockedFor = function (view) { return has(view) ? '' : NEED[view]; };
+  window.cadenceLockPanel = function (view, need) {
+    var p = plan(need);
+    return '<div class="locked-view"><div class="lv-icon" aria-hidden="true">' + LOCK + '</div>' +
+      '<h2>' + (VIEW_NAMES[view] || 'This view') + ' is part of ' + p.name + '</h2>' +
+      '<p>Upgrade to Cadence ' + p.name + ' (S$' + p.price + ' a month) to use it. Anything you saved here before is kept.</p>' +
+      '<button class="btn btn-primary" type="button" data-open-plans>See plans</button></div>';
+  };
+  var LOCK = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="2.5" y="6" width="9" height="6.5" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6" stroke="currentColor" stroke-width="1.3"/></svg>';
+
+  function applyLocks() {
+    var t = tier(), p = plan(t);
     btn.dataset.tier = p ? p.id : '';
     btn.textContent = p ? p.name : 'Upgrade';
-    btn.title = p ? 'Your plan: ' + p.name + ' (via ' + c.via + ')' : 'See plans';
+    btn.title = p ? 'Your plan: Cadence ' + p.name : 'See plans';
+    Array.prototype.forEach.call(document.querySelectorAll('#views [data-view]'), function (b) {
+      var need = NEED[b.dataset.view], locked = !has(b.dataset.view);
+      b.classList.toggle('is-locked', locked);
+      b.title = locked ? 'Part of ' + plan(need).name : '';
+    });
+    var q = document.getElementById('quick'); if (q) q.hidden = !has('quick');
+    var n = document.getElementById('notes');
+    if (n) {
+      n.readOnly = !has('notes');
+      n.closest('section').classList.toggle('is-locked', !has('notes'));
+      if (!has('notes')) n.setAttribute('aria-describedby', 'notes-lock'); else n.removeAttribute('aria-describedby');
+      var tip = document.getElementById('notes-lock');
+      if (!tip) { tip = document.createElement('p'); tip.id = 'notes-lock'; tip.className = 'notes-lock'; tip.innerHTML = 'Notes are part of Basic. <button type="button" class="btn-text" data-open-plans>See plans</button>'; n.parentNode.appendChild(tip); }
+      tip.hidden = has('notes');
+    }
+    if (window.__cadenceRender) window.__cadenceRender();
   }
+
+  // ---- Checking payments with the server ----
+  function verify(provider, id) {
+    if (!C.verifyUrl) return Promise.resolve(null);
+    var u = C.verifyUrl + (C.verifyUrl.indexOf('?') < 0 ? '?' : '&') + 'provider=' + provider + '&id=' + encodeURIComponent(id) + '&user=' + encodeURIComponent(realSub());
+    return fetch(u, { headers: { Accept: 'application/json' } }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok && r.status >= 500) throw new Error(j.error || 'server'); return j; });
+    });
+  }
+  function saveVerified(res, provider, id) {
+    store({ tier: res.tier, via: res.method || provider, provider: provider, ref: id, until: res.until || '', checkedAt: Date.now() });
+  }
+  function recheck() {
+    var c = stored();
+    if (!c || !C.verifyUrl || !c.ref || !c.provider) return;
+    if (c.checkedAt && Date.now() - c.checkedAt < 12 * 3600e3 && (!c.until || Date.parse(c.until) > Date.now())) return;
+    verify(c.provider, c.ref).then(function (res) {
+      if (!res) return;
+      if (res.active && plan(res.tier)) saveVerified(res, c.provider, c.ref);
+      else store(null);
+      applyLocks();
+    }).catch(function () { /* offline: keep the plan until its paid period (plus grace) ends */ });
+  }
+
+  // ---- Plans dialog ----
   function linkWithUser(url) {
     var u = user(), q = [];
     if (u.email) q.push('prefilled_email=' + encodeURIComponent(u.email));
-    if (u.sub && /^[\w-]{1,200}$/.test(u.sub) && u.sub !== 'local') q.push('client_reference_id=' + encodeURIComponent(u.sub));
+    if (/^[\w-]{1,200}$/.test(realSub())) q.push('client_reference_id=' + encodeURIComponent(realSub()));
     return q.length ? url + (url.indexOf('?') < 0 ? '?' : '&') + q.join('&') : url;
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function stripeBtn(url, cls, label) {
-    var a = el('a', 'btn ' + cls, label); a.href = linkWithUser(url); a.rel = 'noopener'; return a;
-  }
+  function stripeBtn(url, cls, label) { var a = el('a', 'btn ' + cls, label); a.href = linkWithUser(url); a.rel = 'noopener'; return a; }
   var ppLoading = null;
   function loadPayPal() {
     if (window.paypal) return Promise.resolve();
@@ -2043,21 +2130,24 @@ var CADENCE_PAYMENTS = {
     });
     return ppLoading;
   }
+  function say(text, bad) { ok.hidden = false; ok.textContent = text; ok.classList.toggle('bad', !!bad); }
   function renderGrid() {
-    var cur = current();
+    var cur = tier();
     grid.textContent = '';
     var ppTargets = [];
     C.plans.forEach(function (p) {
-      var card = el('article', 'pl' + (p.tag ? ' hot' : '') + (cur && cur.tier === p.id ? ' cur' : ''));
+      var card = el('article', 'pl' + (p.tag ? ' hot' : '') + (cur === p.id ? ' cur' : ''));
       var h = el('div', 'pl-h'); h.appendChild(el('b', '', p.name)); if (p.tag) h.appendChild(el('span', 'pl-tag', p.tag)); card.appendChild(h);
       var price = el('div', 'pl-price', 'S$' + p.price); price.appendChild(el('small', '', '/ month')); card.appendChild(price);
-      card.appendChild(el('p', 'pl-blurb', p.blurb || ''));
+      var ul = el('ul', 'pl-feat'); (p.features || []).forEach(function (f) { ul.appendChild(el('li', '', f)); }); card.appendChild(ul);
       var pay = el('div', 'pl-pay');
-      if (p.card) pay.appendChild(stripeBtn(p.card, 'btn-primary', 'Pay by card'));
-      if (p.wechat) pay.appendChild(stripeBtn(p.wechat, 'pl-wechat', 'WeChat Pay · 1 month'));
-      if (p.paypal && C.paypalClientId) { var box = el('div', 'pl-pp'); box.id = 'pp-' + p.id; pay.appendChild(box); ppTargets.push(p); }
-      if (!pay.children.length) pay.appendChild(el('p', 'pl-none', 'Payments for this plan are coming soon.'));
-      if (cur && cur.tier === p.id) pay.insertBefore(el('p', 'pl-none', 'Your current plan'), pay.firstChild);
+      if (cur === p.id) pay.appendChild(el('p', 'pl-none', 'Your current plan'));
+      else {
+        if (p.card) pay.appendChild(stripeBtn(p.card, 'btn-primary', 'Pay by card'));
+        if (p.wechat) pay.appendChild(stripeBtn(p.wechat, 'pl-wechat', 'WeChat Pay · 1 month'));
+        if (p.paypal && C.paypalClientId) { var box = el('div', 'pl-pp'); box.id = 'pp-' + p.id; pay.appendChild(box); ppTargets.push(p); }
+        if (!pay.children.length) pay.appendChild(el('p', 'pl-none', 'Payments for this plan are coming soon.'));
+      }
       card.appendChild(pay);
       grid.appendChild(card);
     });
@@ -2069,35 +2159,63 @@ var CADENCE_PAYMENTS = {
           style: { layout: 'horizontal', color: 'gold', shape: 'pill', label: 'paypal', height: 40, tagline: false },
           createSubscription: function (data, actions) {
             var o = { plan_id: p.paypal };
-            if (user().sub && user().sub !== 'local') o.custom_id = String(user().sub).slice(0, 127);
+            if (realSub()) o.custom_id = realSub().slice(0, 127);
             return actions.subscription.create(o);
           },
-          onApprove: function (data) { setCurrent(p.id, 'PayPal', data.subscriptionID); showThanks(p); renderGrid(); },
-          onError: function () { ok.hidden = false; ok.textContent = 'PayPal couldn’t complete the payment. Please try again or use another method.'; }
+          onApprove: function (data) { confirmPayment('paypal', data.subscriptionID, p.id); },
+          onError: function () { say('PayPal couldn’t complete the payment. Please try again or use another method.', true); }
         }).render(box);
       });
     }).catch(function () {
       ppTargets.forEach(function (p) { var b = document.getElementById('pp-' + p.id); if (b) b.replaceWith(el('p', 'pl-none', 'PayPal couldn’t load. Check your connection.')); });
     });
   }
-  function showThanks(p) { ok.hidden = false; ok.textContent = 'Thank you! You’re on Cadence ' + p.name + '. A receipt is on its way to your email.'; }
   function open() { renderGrid(); if (!dlg.open) dlg.showModal(); }
   btn.addEventListener('click', function () { ok.hidden = true; open(); });
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-open-plans]')) { ok.hidden = true; open(); } });
   document.getElementById('plans-close').addEventListener('click', function () { dlg.close(); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
 
-  // Back from a Stripe Payment Link: ?paid=pro[&session_id=cs_...]
-  function checkReturn() {
-    var q = new URLSearchParams(location.search), p = plan(q.get('paid'));
-    if (!p) return;
-    var via = q.get('via') === 'wechat' ? 'WeChat Pay' : 'Stripe';
-    setCurrent(p.id, via, q.get('session_id') || '');
-    history.replaceState(null, '', location.pathname + location.hash);
-    showThanks(p); open();
+  // After a payment: ask the server to confirm it, then unlock.
+  function confirmPayment(provider, id, hint, tries) {
+    tries = tries || 0;
+    if (!C.verifyUrl) { // test mode without a server: trust the return link
+      store({ tier: hint, via: provider, ref: id || '', until: '', checkedAt: Date.now() });
+      return done(plan(hint));
+    }
+    say('Confirming your payment…');
+    open();
+    verify(provider, id).then(function (res) {
+      if (res && res.active && plan(res.tier)) { saveVerified(res, provider, id); return done(plan(res.tier)); }
+      if (tries < 4) return setTimeout(function () { confirmPayment(provider, id, hint, tries + 1); }, 2500); // PayPal can take a moment
+      say((res && res.error) || 'We couldn’t confirm this payment. If you were charged, email us your receipt and we’ll sort it out.', true);
+    }).catch(function () {
+      if (tries < 4) return setTimeout(function () { confirmPayment(provider, id, hint, tries + 1); }, 2500);
+      say('We couldn’t reach the payment check. Refresh the page in a minute to try again.', true);
+    });
   }
-  // Wait until the person has signed in, so the plan is saved to their account in this browser.
+  function done(p) {
+    applyLocks(); renderGrid();
+    say('Thank you! You’re on Cadence ' + p.name + '. A receipt is on its way to your email.');
+    if (!dlg.open) dlg.showModal();
+  }
+  function checkReturn() {
+    var q = new URLSearchParams(location.search), hint = q.get('paid'), sid = q.get('session_id') || '';
+    if (!plan(hint)) return false;
+    history.replaceState(null, '', location.pathname + location.hash);
+    if (C.verifyUrl && !/^cs_/.test(sid)) { say('This payment link is missing its receipt number. Please contact us if you were charged.', true); open(); return true; }
+    confirmPayment('stripe', sid, hint);
+    return true;
+  }
+
+  // Start once the person has signed in, so the plan belongs to their account.
   var app = document.getElementById('app');
-  function ready() { paintBadge(); checkReturn(); }
+  function ready() {
+    applyLocks();
+    if (!checkReturn()) recheck();
+    var v = window.__cadenceView && window.__cadenceView();
+    if (v && window.cadenceLockedFor(v) && window.__cadenceSetView) window.__cadenceSetView('habits');
+  }
   if (!app.hidden) ready();
   else new MutationObserver(function (m, obs) { if (!app.hidden) { obs.disconnect(); ready(); } }).observe(app, { attributes: true, attributeFilter: ['hidden'] });
 })();
